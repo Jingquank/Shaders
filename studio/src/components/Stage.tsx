@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { EFFECTS } from '../shaders/registry';
-import { commit, setOverlay, useStudio } from '../state/store';
+import { frameFor } from '../shaders/types';
+import { captureParams, commit, configs, setOverlay, useStudio } from '../state/store';
+import Lineup from './Lineup';
 import ShaderCanvas from './ShaderCanvas';
 
 /** History lands on blur only when the field actually changed since focus —
@@ -116,11 +118,35 @@ function CanvasHint() {
   );
 }
 
+/** "16 / 9" -> 1.78; undefined / unparsable -> null */
+function parseAspect(a?: string): number | null {
+  if (!a) return null;
+  const [w, h] = a.split('/').map((x) => parseFloat(x));
+  return w > 0 && h > 0 ? w / h : null;
+}
+
 export default function Stage() {
   const activeId = useStudio((s) => s.activeId);
   const epoch = useStudio((s) => s.epoch);
   const textOn = useStudio((s) => s.overlay.on);
-  const frame = EFFECTS[activeId].frame || {};
+  useStudio((s) => s.rev); // a surface control can reshape the frame
+  const frame = frameFor(EFFECTS[activeId], configs[activeId]);
+  // a portrait frame is bound by the stage height, not its width
+  const ratio = parseAspect(frame.aspect);
+  const tall = ratio !== null && ratio < 1;
+  // a `lineup` control shows four surfaces at once; capture mode stays single
+  const lineupSet = captureParams ? 0 : Math.round(Number(configs[activeId].lineup) || 0);
+  if (lineupSet > 0) {
+    return (
+      <div id="stage">
+        <div id="stack" className={(textOn ? 'textOn ' : '') + 'lineupOn'}>
+          <TextTools />
+          <Lineup key={`${activeId}:${epoch}:${lineupSet}`} id={activeId} set={lineupSet} />
+          <CanvasHint />
+        </div>
+      </div>
+    );
+  }
   return (
     <div id="stage">
       <div id="stack" className={textOn ? 'textOn' : ''}>
@@ -131,6 +157,7 @@ export default function Stage() {
           style={{
             aspectRatio: frame.aspect || undefined,
             borderRadius: frame.radius !== undefined ? frame.radius : undefined,
+            ...(tall ? { width: 'auto', height: textOn ? '60cqmin' : '88cqmin' } : {}),
           }}
         >
           <ShaderCanvas key={`${activeId}:${epoch}`} id={activeId} />

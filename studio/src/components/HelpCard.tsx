@@ -7,14 +7,17 @@ export default function HelpCard() {
     <div id="helpCard">
       <h2>SHADER STUDIO</h2>
       <p>
-        Six interactive WebGL shaders for website backgrounds. Pick a tab, play with the canvas,
+        Seven interactive WebGL shaders for website backgrounds. Pick a tab, play with the canvas,
         tune the layers on the right — then export.
       </p>
       <dl>
         <dt>canvas</dt>
         <dd>
-          every shader reacts to your cursor — sweep, drag, stir. On tide, drag web nodes or empty
-          space to rotate in 3D.
+          every shader reacts to your cursor — sweep, drag, stir. On web, drag nodes or empty
+          space to rotate in 3D; on globe, drag anywhere to spin it; on crowd, hover to gather
+          the points and click (or leave) to let them go; on pal, hover to pull, tilt or lead the
+          mascot — pick goo, sticker or echo in the panel; on scale, the pals lift toward your
+          pointer and warhol’s dive follows it.
         </dd>
         <dt>panel</dt>
         <dd>

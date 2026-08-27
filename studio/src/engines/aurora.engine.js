@@ -14,9 +14,8 @@ function createEffect(canvas, C) {
   uniform vec3 uCols[8];
   uniform vec3 uBg;
   uniform float uFeather, uHalo;
-  uniform float uBlend, uFold, uFoldDepth, uShape;
-  uniform vec2 uM;
-  uniform float uEngage, uCursorLift, uCursorGlow, uCursorRadius;
+  uniform float uBlend, uFold, uFoldDepth;
+  uniform float uMouseX, uEngage, uCursorLift, uCursorGlow, uCursorRadius;
   uniform float uImgOn, uImgAspect, uCanvasA, uImgRot, uImgZoom, uImgX, uImgY, uImgFlip, uImgAlpha;
   uniform sampler2D uImg;
   out vec4 o;
@@ -36,7 +35,7 @@ function createEffect(canvas, C) {
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return fb;
     return mix(fb, texture(uImg, vec2(uv.x, 1.0 - uv.y)).rgb, uImgAlpha);
   }
-  // one rainbow, sampled 0 (root) -> 1 (local crest)
+  // one vertical rainbow, sampled 0 (floor) -> 1 (crest) across the local bar height
   vec3 palette(float t) {
     float n = max(uStopCount, 1.0);
     float f = clamp(t, 0.0, 1.0) * (n - 1.0);
@@ -47,9 +46,9 @@ function createEffect(canvas, C) {
     float m = mix(fr, smoothstep(0.0, 1.0, fr), uColorSoft);
     return mix(uCols[i0], uCols[i1], m);
   }
-  // crest reach at bar position a: the tallest nearby bar, edges softened by
-  // the blur so neighbours melt; the domain wraps in ring shape only
-  float silhouette(float a) {
+  // crest height at column position x: the tallest nearby bar, edges softened
+  // by the blur so neighbours melt into one another
+  float silhouette(float x) {
     float n = max(uBars, 1.0);
     float colW = 1.0 / n;
     float hw = colW * 0.5 * uSpread;
@@ -59,9 +58,7 @@ function createEffect(canvas, C) {
       if (float(i) >= n) break;
       float cx = (float(i) + 0.5) * colW;
       float bh = uHeights[i] * (1.0 + uBreathe * sin(uTime * 1.3 + float(i) * 1.7));
-      float d = abs(a - cx);
-      if (uShape > 3.5) d = min(d, 1.0 - d);
-      float cover = smoothstep(hw + soft, max(hw - soft, 0.0), d);
+      float cover = smoothstep(hw + soft, max(hw - soft, 0.0), abs(x - cx));
       H = max(H, bh * cover);
     }
     return H;
@@ -69,7 +66,7 @@ function createEffect(canvas, C) {
   void main() {
     float xs = gl_FragCoord.x / uRes.x;
     float ys = gl_FragCoord.y / uRes.y;
-    // fold: the field lives on a plane hinged at the floor and tilted away;
+    // fold: the gradient lives on a plane hinged at the floor and tilted away;
     // invert the perspective projection to find which plane point sits here
     float x = xs, y = ys;
     if (uFold > 0.001) {
@@ -80,53 +77,18 @@ function createEffect(canvas, C) {
         x = (xs - 0.5) * (uFoldDepth + y * sa) / uFoldDepth + 0.5;
       } else { y = 1e3; }              // past the horizon: only the stage remains
     }
-    // shape projection: which bar am I under (a), and how far along it (tc)?
-    // 0 waves, 1 arch, 2 mirror, 3 gate, 4 spiral
-    float a, tc;
-    if (uShape < 0.5) {                       // waves: the root line undulates
-      a = x;
-      tc = max(y - 0.1 * sin(x * 12.566371) - 0.06 * sin(x * 5.0 + 1.7), 0.0);
-    }
-    else if (uShape < 1.5) {                  // arch: a fan of bars over the top half arc
-      float ang = atan(max(y, 1e-4), (x - 0.5) * 2.0);
-      a = ang * 0.31830989;                   // 0 at the right springer, 1 at the left
-      tc = length(vec2((x - 0.5) * 2.0, y)) * 0.8;
-    }
-    else if (uShape < 2.5) { a = x; tc = abs(y - 0.5) * 2.0; }        // mirror
-    else if (uShape < 3.5) { a = y; tc = min(x, 1.0 - x) * 2.0; }     // gate: curtains close from both sides
-    else {                                    // spiral: bars twist as they leave the core
-      vec2 pc = vec2(x - 0.5, y - 0.5) * 2.0;
-      float r2 = dot(pc, pc);
-      float ang = r2 > 1e-8 ? atan(pc.y, pc.x) * 0.15915494 : 0.0;
-      a = fract(ang + 0.25 + sqrt(r2) * 0.55);
-      tc = sqrt(r2) * 0.72;
-    }
-    float H = silhouette(a) * uRise;
-    // cursor draws the nearest bars toward it and brightens them; the cursor
-    // coordinate follows the same shape projection as the bars
-    float ca;
-    if (uShape < 1.5 && uShape >= 0.5) ca = 1.0 - uM.x;   // arch runs right -> left
-    else if (uShape < 2.5) ca = uM.x;                      // waves + mirror follow x
-    else if (uShape < 3.5) ca = uM.y;                      // gate follows y
-    else {
-      // spiral: same twist as the bars, guarded — atan(0,0) is undefined and
-      // the eased cursor rests at the exact centre until it first moves
-      vec2 mc = (uM - 0.5) * 2.0;
-      float md2 = dot(mc, mc);
-      ca = md2 > 1e-6 ? fract(atan(mc.y, mc.x) * 0.15915494 + 0.25 + sqrt(md2) * 0.55) : 0.25;
-    }
-    float ad = a - ca;
-    if (uShape > 3.5) ad -= floor(ad + 0.5);
-    float cd = ad / max(uCursorRadius, 0.01);
+    float H = silhouette(x) * uRise;
+    // cursor draws the nearest columns up toward it and brightens them
+    float cd = (x - uMouseX) / max(uCursorRadius, 0.01);
     float cbump = exp(-cd * cd) * uEngage;
     H += uCursorLift * cbump;
-    H += uShimmer * 0.02 * sin(a * 22.0 + uTime * 2.3) * H;   // crest ripple
+    H += uShimmer * 0.02 * sin(x * 22.0 + uTime * 2.3) * H;   // crest ripple
     H = min(H, 0.96);                                         // keep the crest fading inside the frame
-    float present = smoothstep(0.0, 0.012, H);                // no bar here -> no root glow
-    float t = tc / max(H, 1e-4);
+    float present = smoothstep(0.0, 0.012, H);                // no column here -> no floor glow
+    float t = y / max(H, 1e-4);
     vec3 rain = palette(t);
-    float edge = 1.0 - smoothstep(H - uFeather * H - 1e-4, H + uHalo, tc);
-    float appear = smoothstep(0.0, 0.08, uRise);              // ease the glow in as it reveals
+    float edge = 1.0 - smoothstep(H - uFeather * H - 1e-4, H + uHalo, y);
+    float appear = smoothstep(0.0, 0.08, uRise);              // ease the glow in as it rises
     float cover = clamp(edge * appear * present, 0.0, 1.0);   // how much rainbow covers this pixel
     vec3 col = rain * uBrightness * (1.0 + uCursorGlow * cbump);
     vec3 base = bgSample(vec2(xs, ys), uBg);
@@ -170,8 +132,7 @@ function createEffect(canvas, C) {
   }
 
   let simT = 0, riseT = 0;
-  let engage = 0, engageV = 0;
-  let mpx = 0.5, mpy = 0.5, mpxV = 0, mpyV = 0;   // eased cursor position, 0..1 frame coords
+  let engage = 0, engageV = 0, mx = 0.5, mxV = 0;
   function seedRise() { riseT = C.riseOn ? 0 : 1e9; }
   seedRise();
   function rebuild() { seedRise(); }                          // reseed / deep-links: replay the reveal
@@ -203,8 +164,7 @@ function createEffect(canvas, C) {
     gl.uniform1f(U('uBlend'), C.blendMode);
     gl.uniform1f(U('uFold'), C.fold * Math.PI / 180);
     gl.uniform1f(U('uFoldDepth'), Math.max(C.foldDepth, 0.1));
-    gl.uniform1f(U('uShape'), Math.round(C.shapeMode));
-    gl.uniform2f(U('uM'), mpx, mpy);
+    gl.uniform1f(U('uMouseX'), mx);
     gl.uniform1f(U('uEngage'), clampf(engage, 0, 1));
     gl.uniform1f(U('uCursorLift'), C.cursorLift);
     gl.uniform1f(U('uCursorGlow'), C.cursorGlow);
@@ -236,7 +196,7 @@ function createEffect(canvas, C) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   };
-  const bgAsset = document.getElementById('asset-crestbg');
+  const bgAsset = document.getElementById('asset-aurorabg');
   const bgSrc = bgAsset ? bgAsset.textContent.trim() : '';
   if (bgSrc && /^data:video\/|\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(bgSrc)) {
     videoEl = document.createElement('video');
@@ -282,21 +242,19 @@ function createEffect(canvas, C) {
     },
     frame(dt, mouse) {
       simT += dt * C.speed;
-      // reveal once on load; a paused shader settles straight to finished
+      // reveal: grow from the floor once on load; a paused shader (e.g. reduced
+      // motion) settles straight to the finished state instead of a blank floor
       if (!C.riseOn) { riseT = 1e9; }
       else if (dt <= 0) { if (riseT < C.riseTime) riseT = C.riseTime; }
       else { riseT += dt; }
       const rise = C.riseOn ? easeOutCubic(clampf(riseT / Math.max(C.riseTime, 0.05), 0, 1)) : 1;
-      // cursor springs: engagement fades in/out; the full position eases so
-      // every shape can read its own coordinate from the same pointer
+      // cursor springs: engagement fades in/out, x-position eases toward the pointer
       const near = Math.hypot(mouse[0], mouse[1]) < 5;
-      const tx = near ? mouse[0] * 0.5 + 0.5 : mpx;
-      const ty = near ? mouse[1] * 0.5 + 0.5 : mpy;
+      const tx = near ? mouse[0] * 0.5 + 0.5 : mx;   // hold the last column when the pointer leaves
       const eT = near ? 1 : 0;
       if (dt > 0) {   // a paused / reduced-motion frame stays perfectly still
         engageV += (eT - engage) * C.stiffness * dt; engageV *= Math.exp(-C.damping * dt); engage += engageV * dt;
-        mpxV += (tx - mpx) * C.stiffness * dt; mpxV *= Math.exp(-C.damping * dt); mpx += mpxV * dt;
-        mpyV += (ty - mpy) * C.stiffness * dt; mpyV *= Math.exp(-C.damping * dt); mpy += mpyV * dt;
+        mxV += (tx - mx) * C.stiffness * dt; mxV *= Math.exp(-C.damping * dt); mx += mxV * dt;
       }
       draw(rise);
     },

@@ -13,6 +13,7 @@ import {
   type PanelSub,
   type RangeControl,
   type SegControl,
+  type TextControl,
 } from '../shaders/types';
 import { labelFor, presetPalettes, tintFor, tipFor } from '../shaders/controlMeta';
 import {
@@ -277,6 +278,44 @@ function CheckRow({ c }: { c: ControlDescriptor }) {
           onChange={(v) => {
             setValue(c.key, v);
             commit();
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================ text
+ * Free-text values (callout numbers / labels). Writes live on every
+ * keystroke — the engine re-rasterizes its atlas — and lands one history
+ * entry on blur / Enter, only if the text actually changed. */
+
+function TextRow({ c }: { c: TextControl }) {
+  const on = useGate(c.key);
+  const C = activeConfig();
+  const atFocus = useRef<string>('');
+  const value = String(C[c.key] ?? '');
+  return (
+    <div className={'ctl noval' + (on ? '' : ' inactive')}>
+      <RailLabel label={c.label} keys={[c.key]} />
+      <div className="ctlSlot">
+        <input
+          type="text"
+          className="txtIn"
+          value={value}
+          aria-label={c.label}
+          disabled={!on}
+          spellCheck={false}
+          autoComplete="off"
+          onFocus={() => {
+            atFocus.current = value;
+          }}
+          onChange={(e) => setValue(c.key, e.target.value)}
+          onBlur={(e) => {
+            if (e.target.value !== atFocus.current) commit();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
           }}
         />
       </div>
@@ -827,6 +866,8 @@ function Row({ c }: { c: ControlDescriptor }) {
       return <CropRow c={c} />;
     case 'seg':
       return <SegRow c={c} />;
+    case 'text':
+      return <TextRow c={c} />;
   }
 }
 

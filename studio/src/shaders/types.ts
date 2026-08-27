@@ -2,7 +2,7 @@
  *  strings by design (see DESIGN docs): the same text runs live via
  *  `new Function`, in the editor, and inlined into standalone exports. */
 
-export type ShaderId = 'orb' | 'lava' | 'pixels' | 'particle' | 'tide' | 'silk' | 'bleed' | 'iris' | 'crest' | 'web';
+export type ShaderId = 'silk' | 'aurora' | 'web' | 'globe' | 'crowd' | 'pal' | 'scale';
 
 export type ConfigValue = number | string | boolean;
 export type Config = Record<string, ConfigValue>;
@@ -17,6 +17,17 @@ export interface Effect {
 /** Positional control tuple as authored in registry.data.js:
  *  [label, key, a, b?, step?, mode?] — slot `a` selects the control type. */
 export type ControlTuple = [string, string, ...unknown[]];
+
+export interface FrameSpec {
+  aspect?: string;
+  radius?: string;
+}
+
+/** Resolve a shader's frame for the given config. */
+export function frameFor(def: { frame?: FrameSpec | ((c: Config) => FrameSpec) }, c: Config): FrameSpec {
+  const f = def.frame;
+  return (typeof f === 'function' ? f(c) : f) || {};
+}
 
 export interface RawLayoutSection {
   t: string;
@@ -39,7 +50,9 @@ export interface RawEffect {
   openGroups?: string[];
   LAYOUT?: RawLayoutSection[];
   bgKey?: string;
-  frame?: { aspect?: string; radius?: string };
+  /** Fixed canvas frame, or one derived from the live config (a `surface`
+   *  control picking 1:1 / 9:16 / 4:5 / 16:9, say). */
+  frame?: FrameSpec | ((c: Config) => FrameSpec);
   presets?: RawPresetGroup | RawPresetGroup[];
   DEFAULTS: Config;
   GROUPS: Array<[string, ControlTuple[]]>;
@@ -77,6 +90,10 @@ export interface SegControl extends BaseControl {
   type: 'seg';
   options: string[];
 }
+/** Free-text value (callout numbers and labels). */
+export interface TextControl extends BaseControl {
+  type: 'text';
+}
 /** Two adjacent <stem>Min / <stem>Max ranges merged into one dual-thumb row. */
 export interface PairControl extends BaseControl {
   type: 'pair';
@@ -94,6 +111,7 @@ export type ControlDescriptor =
   | RotControl
   | CropControl
   | SegControl
+  | TextControl
   | PairControl;
 
 /** A resolved panel section (top-level layer), possibly holding sub-groups. */
@@ -120,6 +138,7 @@ export function normalizeControl(item: ControlTuple): ControlDescriptor {
   if (a === 'color') return { type: 'color', label, key };
   if (a === 'file') return { type: 'file', label, key };
   if (a === 'check') return { type: 'check', label, key };
+  if (a === 'text') return { type: 'text', label, key };
   if (a === 'rot') return { type: 'rot', label, key };
   if (a === 'crop') return { type: 'crop', label, key };
   if (a === 'seg') return { type: 'seg', label, key, options: b as string[] };

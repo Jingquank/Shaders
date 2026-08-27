@@ -58,7 +58,7 @@ interface StudioState {
 }
 
 export const useStudio = create<StudioState>(() => ({
-  activeId: 'orb',
+  activeId: 'silk',
   epoch: 0,
   rev: 0,
   overlay: {
@@ -343,15 +343,16 @@ function loadState(): ShaderId | null {
   try {
     const snap = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (!snap || !snap.configs) return null;
-    // migration: cursor physics unified to cursorPull / cursorRadius, positive
-    // pulls toward the cursor (2026-07). Old keys carry over with signs flipped
-    // where the shader used a repel-positive convention.
-    const o = snap.configs.orb,
-      pa = snap.configs.particle;
-    if (o && 'avoidStrength' in o && !('cursorPull' in o)) o.cursorPull = -o.avoidStrength;
-    if (o && 'avoidRadius' in o && !('cursorRadius' in o)) o.cursorRadius = o.avoidRadius;
-    if (pa && 'repel' in pa && !('cursorPull' in pa)) pa.cursorPull = -pa.repel;
-    if (pa && 'repelRadius' in pa && !('cursorRadius' in pa)) pa.cursorRadius = pa.repelRadius;
+    // migration (2026-08): "bleed" was renamed "aurora" — carry its saved
+    // config, code edits, inline media and active-tab state across. Retired
+    // shaders (orb, lava, pixels, particle, tide, iris, crest) are simply
+    // skipped by the schema-keyed copy below.
+    if (snap.configs.bleed && !snap.configs.aurora) snap.configs.aurora = snap.configs.bleed;
+    if (snap.activeId === 'bleed') snap.activeId = 'aurora';
+    if (snap.code?.bleed && !snap.code.aurora) snap.code.aurora = snap.code.bleed;
+    if (snap.assets?.['asset-bleedbg'] && !snap.assets['asset-aurorabg']) {
+      snap.assets['asset-aurorabg'] = snap.assets['asset-bleedbg'];
+    }
     for (const id of Object.keys(configs) as ShaderId[]) {
       const saved = snap.configs[id];
       if (!saved) continue;
@@ -442,7 +443,7 @@ export function boot(): void {
     set((st) => ({ overlay: { ...st.overlay, on: params.get('text') === 'on' } }));
   }
   const urlShader = params.get('shader');
-  const activeId = isShaderId(urlShader) ? urlShader : savedShader || 'orb';
+  const activeId = isShaderId(urlShader) ? urlShader : savedShader || 'silk';
   set({ activeId });
   showHint(activeId);
 
@@ -469,10 +470,14 @@ export function boot(): void {
   // saved uploads live in IndexedDB and arrive async: pour them into the asset
   // slots, then restart the active engine so it picks up the restored media
   loadAssetsDB().then((assets) => {
-    const ids = Object.keys(assets);
-    if (!ids.length) return;
+    if (!Object.keys(assets).length) return;
     const names: Record<string, string> = {};
-    for (const aid of ids) {
+    // bleed -> aurora rename: adopt the old media slot if the new one is empty
+    for (const suffix of ['', ':name']) {
+      const from = 'asset-bleedbg' + suffix, to = 'asset-aurorabg' + suffix;
+      if (assets[from] && !assets[to]) assets[to] = assets[from];
+    }
+    for (const aid of Object.keys(assets)) {
       customAssets[aid] = assets[aid];
       if (aid.endsWith(':name')) names[aid.slice(0, -5)] = assets[aid];
       else setAsset(aid, assets[aid]);

@@ -2,7 +2,8 @@ import { EFFECTS } from '../shaders/registry';
 import { engineSrc } from '../runtime/engine';
 import { getAsset } from '../runtime/assetDom';
 import { configs, runtime, useStudio } from '../state/store';
-import type { ShaderId } from '../shaders/types';
+import { frameFor } from '../shaders/types';
+import type { Config, ShaderId } from '../shaders/types';
 
 export function download(name: string, text: string, type: string): void {
   const a = document.createElement('a');
@@ -37,6 +38,19 @@ export function buildStandalone(id: ShaderId, cfg: Record<string, unknown>): str
     .map((aid) => `<script id="${aid}" type="text/plain">${getAsset(aid)}<\/script>`)
     .join('\n');
   const bg = (cfg[EFFECTS[id].bgKey || ''] as string) || '#ffffff';
+  // a framed shader (pal's surface control) exports at its aspect; everything
+  // else keeps the original square template byte for byte
+  const frame = frameFor(EFFECTS[id], cfg as Config);
+  const [aw, ah] = (frame.aspect || '').split('/').map((x) => parseFloat(x));
+  const ratio = aw > 0 && ah > 0 ? aw / ah : null;
+  const canvasCSS = ratio
+    ? `canvas { height: min(92vh, calc(92vw / ${ratio.toFixed(4)})); aspect-ratio: ${frame.aspect}; border-radius: ${frame.radius || '0'}; display: block; cursor: crosshair; }`
+    : `canvas { width: min(90vmin, 800px); height: min(90vmin, 800px); display: block; cursor: crosshair; }`;
+  const resizeJS = ratio
+    ? `  const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }`
+    : `  const size = Math.round(canvas.clientWidth * dpr);
+  if (canvas.width !== size) { canvas.width = size; canvas.height = size; }`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -46,7 +60,7 @@ export function buildStandalone(id: ShaderId, cfg: Record<string, unknown>): str
 <style>
   html, body { margin: 0; height: 100%; background: ${bg}; }
   body { display: grid; place-items: center; }
-  canvas { width: min(90vmin, 800px); height: min(90vmin, 800px); display: block; cursor: crosshair; }
+  ${canvasCSS}
 </style>
 </head>
 <body>
@@ -66,8 +80,7 @@ canvas.addEventListener('pointermove', ev => {
 canvas.addEventListener('pointerleave', () => { mouse = [99, 99]; });
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, C.dprCap);
-  const size = Math.round(canvas.clientWidth * dpr);
-  if (canvas.width !== size) { canvas.width = size; canvas.height = size; }
+${resizeJS}
 }
 let last = performance.now(), running = true;
 document.addEventListener('visibilitychange', () => {

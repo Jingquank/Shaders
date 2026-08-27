@@ -4,8 +4,8 @@ Interactive WebGL shader experiments, built with Claude Code.
 
 ## studio — the product
 
-The hosted Shader Studio (`studio/`): a React + Vite + TypeScript app with six
-interactive shaders — orb, lava, pixels, particle, tide, bleed — a generated
+The hosted Shader Studio (`studio/`): a React + Vite + TypeScript app with seven
+interactive shaders — silk, aurora, web, globe, crowd, pal, scale — a generated
 control panel, a live CodeMirror engine editor, per-shader export (standalone
 HTML, preset JSON, PNG, 10s MP4), deep links + deterministic capture mode,
 browser persistence, unlimited undo, and a ⌘K command palette.
@@ -22,10 +22,11 @@ See [studio/README.md](studio/README.md) for the architecture and
 
 ## figma-shader-orb — the original single-file studio
 
-The reference implementation (`figma-shader-orb/index.html`): the same six
-shaders in one self-contained HTML file with zero dependencies. This is where
-the engines and the design system live; the product imports the engine sources
-verbatim.
+The reference implementation (`figma-shader-orb/index.html`): the original
+shader lineup (orb, lava, pixels, particle, tide, silk, bleed, iris, crest,
+web) in one self-contained HTML file with zero dependencies. This is where the
+design system lives; the product carries silk / aurora (né bleed) / web over
+verbatim and adds globe, crowd, pal and scale on top.
 
 **Try it:** download the repo, open `figma-shader-orb/index.html` in any
 modern browser. No build step — the studio runs standalone.

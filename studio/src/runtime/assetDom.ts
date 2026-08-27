@@ -1,4 +1,3 @@
-import pixelbgDefault from '../assets/pixelbg.txt?raw';
 import { EFFECTS, SHADER_IDS } from '../shaders/registry';
 
 /** The asset-DOM bridge.
@@ -10,9 +9,8 @@ import { EFFECTS, SHADER_IDS } from '../shaders/registry';
  *  mirrors asset data-URLs into real hidden <script type="text/plain"> nodes
  *  before any engine instantiates. */
 
-const DEFAULTS: Record<string, string> = {
-  'asset-pixelbg': pixelbgDefault,
-};
+/** Stock media for asset slots; every current shader starts empty. */
+const DEFAULTS: Record<string, string> = {};
 
 let registry: HTMLElement | null = null;
 

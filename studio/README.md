@@ -1,7 +1,7 @@
 # Shader Studio (product)
 
-The hosted studio: React + Vite + TypeScript. Six live WebGL shaders (orb,
-lava, pixels, particle, tide, bleed), a generated control panel, live engine
+The hosted studio: React + Vite + TypeScript. Seven live WebGL shaders (silk,
+aurora, web, globe, crowd, pal, scale), a generated control panel, live engine
 editing (CodeMirror), export (standalone HTML / preset JSON / PNG / 10s MP4),
 deep links + deterministic capture mode, browser persistence, unlimited undo,
 ⌘K command palette.
